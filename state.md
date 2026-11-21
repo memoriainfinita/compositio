@@ -27,7 +27,7 @@ Web estática en GitHub Pages, en PC y móvil, para preparar audio y vídeo de e
 - Contenido del spec confirmado: `docs/design/spec-2026-10-27.md`
 - Arquitectura: GitHub Pages + ffmpeg.wasm (2026-10-27). `@ffmpeg/core` y `core-mt` instalados; `@ffmpeg/ffmpeg` y `util` llegan con el motor (paso 4)
 - Sin MVP: robusta y profesional desde el principio (2026-10-27). TypeScript 6.0.3 (typescript-eslint no admite el 7) + Vite 8 + pnpm; `vendor/` archivado en `.archive/`
-- Lienzo de diseño: https://claude.ai/artifact/S5yZdu4UddtHnTEpRWMAPy. Página «Diseño» al día con el spec (2026-10-27), página «Archivo» con lo superado; sin revisar por el usuario; detalle en la sección «Interfaz» del spec
+- Lienzo de diseño: https://claude.ai/artifact/S5yZdu4UddtHnTEpRWMAPy. Página «Diseño» al día con el spec (2026-10-27), página «Archivo» con lo superado; revisado por mykl el 2026-11-21; detalle en la sección «Interfaz» del spec
 - Hoja de ruta y plan de la fase 1 escritos: `docs/design/plan-2026-10-27.md`
 - Librería de zip: client-zip 2.5.1 (2026-10-27)
 - Service worker propio (`src/sw/`, sin vite-plugin-pwa): cabeceras COOP/COEP, app precacheada, núcleos de ffmpeg en caché al primer uso, versión nueva solo al aceptarla; la app precacheada se busca con `ignoreVary`. Sin cubrir por e2e: la recarga tras Ctrl+Mayús+R
