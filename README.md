@@ -79,7 +79,7 @@ Dark and light themes that follow the system, Spanish and English, and layouts f
 
 ## Browsers
 
-The tests run in Firefox. Limits by browser: [docs/guide/browsers.md](docs/guide/browsers.md).
+The tests run in Firefox; the WebCodecs engine is also tested in Chrome, locally (see [CONTRIBUTING.md](CONTRIBUTING.md)). Limits by browser: [docs/guide/browsers.md](docs/guide/browsers.md).
 
 ## Stack
 
