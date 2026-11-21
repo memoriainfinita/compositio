@@ -1,6 +1,6 @@
 ---
 created: 2026-10-27
-last_updated: 2026-11-12
+last_updated: 2026-11-21
 ---
 
 # compositio — state
@@ -13,6 +13,11 @@ Web estática en GitHub Pages, en PC y móvil, para preparar audio y vídeo de e
 
 ## Status
 
+**Retomar por:** esperar lo que digan los usuarios y arreglar lo que salga. Lo que no se ha podido probar está en el TODO (dispositivos reales).
+
+**Fase:** terminado por ahora (dicho por mykl el 2026-11-21: queda publicada la 0.2.0 y se espera a ver qué dicen los usuarios). Lo aparcado (desentrelazado, HDR a SDR, Hap Alpha) espera a ese uso real.
+
+- Comprobaciones del 2026-11-21: typecheck, lint, 364 tests unitarios y `pnpm audit --prod` en verde; repo sincronizado con `origin/main`, web viva y sin issues abiertos. Los e2e no se relanzaron: pasaron en la CI de la 0.2.0 y desde entonces solo cambiaron `.md` y `docs/`
 - Versión 0.2.0 publicada (2026-11-12, etiqueta `v0.2.0` y release en GitHub); en `2_finished`. Fase 1 (audio) y fase 2 (vídeo, siete pasos) cerradas; cómo se llegó, en `state-history.md` y en `docs/design/`
 - Vídeo: tres motores (ffmpeg.wasm, WebCodecs por Mediabunny y HAP propio); el motor se elige por capacidad detectada del navegador y la salida de WebCodecs y de HAP va a OPFS. Mediabunny es MPL-2.0, acreditado en «Acerca de» y en el README
 - Mezcla de vídeo por ffmpeg.wasm en el núcleo multihilo: `-filter_complex_threads 1`, porque con el valor por defecto se cuelga en Chrome
