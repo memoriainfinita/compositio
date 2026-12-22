@@ -3,7 +3,7 @@
 
 import { fittedFades, keptRange, rangeLength, type FileEdits, type Range, type Silences } from '../../model/edits.ts';
 import { curveGain } from '../../model/curve.ts';
-import type { Measurement } from '../../model/operations.ts';
+import { normalizeGain, type Measurement } from '../../model/operations.ts';
 import type { Fade, OutputSettings } from '../../model/settings.ts';
 
 /** afade's curves, shared with the mix's picture (model/curve.ts). */
@@ -19,12 +19,6 @@ export interface Preview {
   unmeasured: boolean;
 }
 
-/** Normalizing's gain in dB from its first pass. Loudness mode aims at the target loudness. */
-export function normalizeDb(n: OutputSettings['normalize'], m: Measurement): number | null {
-  if (n.mode === 'peak') return m.kind === 'volume' && Number.isFinite(m.maxVolume) ? n.peak - m.maxVolume : null;
-  return m.kind === 'loudnorm' && Number.isFinite(m.i) ? n.lufs - m.i : null;
-}
-
 export function preview(
   edits: FileEdits,
   duration: number,
@@ -38,7 +32,7 @@ export function preview(
   const none: Fade = { duration: 0, curve: 'tri' };
   const fades = copy ? { fadeIn: none, fadeOut: none } : fittedFades(edits, rangeLength(range));
   const normalizing = !copy && settings.normalize.enabled;
-  const db = normalizing && measurement ? normalizeDb(settings.normalize, measurement) : null;
+  const db = normalizing && measurement ? (normalizeGain(settings.normalize, measurement)?.db ?? null) : null;
   return { range, ...fades, gain: db === null ? 1 : 10 ** (db / 20), unmeasured: normalizing && !measurement };
 }
 

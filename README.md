@@ -31,7 +31,7 @@ Prepare audio and video for live shows in the browser. Everything runs on your d
 
 ## Output
 
-- Five steps in a fixed order: extract audio, trim, normalize (two-pass loudnorm, LUFS or peak), convert (WAV, FLAC, MP3, AAC/M4A, Opus, OGG), name; a sixth, picture, for a video
+- Five steps in a fixed order: extract audio, trim, normalize (measured first, then one gain; LUFS or peak), convert (WAV, FLAC, MP3, AAC/M4A, Opus, OGG), name; a sixth, picture, for a video
 - Video: rotate, crop by dragging on the picture, rescale, change the frame rate and the speed, fade to black, keep, replace or remove the sound, grab a frame; out as H.264 (MP4), ProRes or HAP (MOV)
 - Video by WebCodecs when the browser can, with ffmpeg.wasm as the fallback and for ProRes; HAP, Hap and Hap Q, is made by compositio itself. Says before processing which engine will work and how long it expects it to take
 - Shared settings or settings for one file, with a mark on files that have their own

@@ -3,8 +3,10 @@ import type { Peaks } from '../engine/peaks.ts';
 import type { MediaInfo } from '../model/media.ts';
 import { addFiles, emptyProject } from '../model/project.ts';
 import { createStore } from '../model/store.ts';
-import { wantAllPeaks, wantPeaks, type EditorEngine } from './editor.ts';
-import { createFiles } from './files.ts';
+import { wantAllPeaks, wantAllSilences, wantPeaks, type EditorEngine } from './editor.ts';
+import { setBatch } from '../model/project.ts';
+import { defaultSettings } from '../model/settings.ts';
+import { createFiles, silencesOf } from './files.ts';
 
 const audio: MediaInfo = {
   container: 'wav',
@@ -58,5 +60,26 @@ describe('waveforms', () => {
     wantPeaks(files, engine, 'a.wav', 0);
     expect(asked).toHaveLength(1);
     expect(raised).toEqual([['job-a.wav', 'view']]);
+  });
+});
+
+describe('silences', () => {
+  it('are found for the track the settings choose, and kept apart by track', async () => {
+    const { store, files } = session('a.wav');
+    files.infos.value = new Map([['a.wav', { ...audio, tracks: [audio.tracks[0]!, { ...audio.tracks[0]!, index: 1 }] as MediaInfo['tracks'] }]]);
+    const asked: (number | undefined)[] = [];
+    const engine = { silences: async (_f: File, _i: MediaInfo, track?: number) => (asked.push(track), { head: track === 1 ? 3 : 1, tail: 10 }) };
+    const track = (n: number) => ({ ...defaultSettings(), extract: { ...defaultSettings().extract, track: n } });
+    wantAllSilences(files, engine, store.get());
+    wantAllSilences(files, engine, store.get());
+    await Promise.resolve();
+    expect(silencesOf(files, 'a.wav', track(1))).toBeNull();
+
+    store.run((p) => setBatch(p, 'extract', { track: 1 }));
+    wantAllSilences(files, engine, store.get());
+    await Promise.resolve();
+    expect(asked).toEqual([0, 1]);
+    expect(silencesOf(files, 'a.wav', track(0))).toEqual({ head: 1, tail: 10 });
+    expect(silencesOf(files, 'a.wav', track(1))).toEqual({ head: 3, tail: 10 });
   });
 });

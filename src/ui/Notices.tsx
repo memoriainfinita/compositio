@@ -13,6 +13,8 @@ function text(alert: Alert): [string, string] {
       return [t('alert.tooBig', { name: alert.name }), t('alert.tooBigDetail', { size: fileSize(alert.size), max: fileSize(MAX_FILE_BYTES) })];
     case 'not-media':
       return [t('alert.notMedia', { n: alert.names.length }), t('alert.notMediaDetail', { names: alert.names.join(', ') })];
+    case 'other-tab':
+      return [t('alert.otherTab'), t('alert.otherTabDetail')];
     case 'single-thread':
       return [t('alert.singleThread'), t('alert.singleThreadDetail')];
   }

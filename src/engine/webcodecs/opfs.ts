@@ -1,5 +1,7 @@
 // The output files of the WebCodecs engine live in OPFS, outside the page's memory. The queue keeps
-// a File that reads from disk; removing the job removes the file.
+// a File that reads from disk; removing the job removes the file. Every tab shares the folder: a
+// file's name starts with its tab's id, and each tab holds a lock while it lives, so what belongs to
+// an open tab is never swept.
 
 import { OUTPUT_DIR } from './protocol.ts';
 
@@ -37,14 +39,42 @@ export async function removeOutput(name: string): Promise<void> {
   }
 }
 
-/** At startup: files of sessions that ended without «Limpiar» are no one's any more. */
+const TAB_LOCK = 'compositio-tab-';
+const tab = crypto.randomUUID();
+let holding: Promise<void> | null = null;
+
+/** Takes this tab's lock, which the browser lets go when the tab closes. Settles once it is held. */
+export function holdTab(): Promise<void> {
+  holding ??= new Promise((resolve, reject) => {
+    navigator.locks
+      .request(TAB_LOCK + tab, () => {
+        resolve();
+        return new Promise(() => {});
+      })
+      .catch(reject);
+  });
+  return holding;
+}
+
+/** The outputs whose tab is not among the held locks; a name without a tab is from an older version. */
+export function orphans(names: readonly string[], held: readonly string[]): string[] {
+  const alive = new Set(held);
+  return names.filter((name) => {
+    const [owner, rest] = name.split('~');
+    return rest === undefined || !alive.has(TAB_LOCK + owner);
+  });
+}
+
+/** At startup: files of tabs that closed without «Limpiar» are no one's any more. */
 export async function sweepOutputs(): Promise<void> {
   const d = await dir();
   if (!d) return;
   const names: string[] = [];
   for await (const name of (d as unknown as { keys(): AsyncIterable<string> }).keys()) names.push(name);
-  for (const name of names) await d.removeEntry(name).catch(() => {});
+  // Asked after listing: a tab holds its lock before its first file, so no listed file is missed.
+  const held = (await navigator.locks.query()).held ?? [];
+  for (const name of orphans(names, held.flatMap((l) => l.name ?? []))) await d.removeEntry(name).catch(() => {});
 }
 
 let counter = 0;
-export const newOutputName = (): string => `${Date.now().toString(36)}-${(counter++).toString(36)}.mp4`;
+export const newOutputName = (): string => `${tab}~${Date.now().toString(36)}-${(counter++).toString(36)}.mp4`;

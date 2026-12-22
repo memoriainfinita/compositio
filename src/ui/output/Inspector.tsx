@@ -4,11 +4,13 @@
 
 import { useSignal } from '@preact/signals';
 import { useState } from 'preact/hooks';
+import { measureKey } from '../../app/editor.ts';
+import { silencesOf } from '../../app/files.ts';
 import { useApp } from '../../app/state.ts';
 import { t, type Key } from '../../i18n/index.ts';
 import { audioTracks, clockTime, type MediaInfo } from '../../model/media.ts';
 import { applyPattern } from '../../model/naming.ts';
-import { plan, type Warning } from '../../model/operations.ts';
+import { normalizeGain, plan, type Warning } from '../../model/operations.ts';
 import { clearOwn } from '../../model/project.ts';
 import { effectiveSettings, FORMATS, H264_PRESETS, HAP_VARIANTS, PRORES_PROFILES, SAMPLE_RATES, type Step } from '../../model/settings.ts';
 import { Check, NumberField, Select, Setting, inspectorScope, useCtx, type Ctx } from './controls.tsx';
@@ -33,6 +35,7 @@ const WARNING_STEP: Record<Warning, Step> = {
   'webcodecs-fallback': 'picture',
   'mix-ignores-speed': 'picture',
   'video-curve-linear': 'picture',
+  'loudness-limited': 'normalize',
 };
 
 function Warnings({ step, warnings }: { step: Step; warnings: readonly Warning[] }) {
@@ -201,9 +204,6 @@ function Normalize({ ctx }: { ctx: Ctx }) {
               </Setting>
               <Setting ctx={ctx} step="normalize" name="truePeak" label={t('output.truePeak')}>
                 {(id) => <NumberField id={id} value={n.truePeak} min={-9} max={0} step={0.1} unit="dBTP" onChange={(truePeak) => ctx.set('normalize', { truePeak })} />}
-              </Setting>
-              <Setting ctx={ctx} step="normalize" name="lra" label={t('output.lra')}>
-                {(id) => <NumberField id={id} value={n.lra} min={1} max={50} step={1} unit="LU" onChange={(lra) => ctx.set('normalize', { lra })} />}
               </Setting>
             </>
           ) : (
@@ -506,8 +506,12 @@ export function Inspector({ tabs }: { tabs: boolean }) {
   // What the plan says about the active file with these settings.
   const effective = file ? effectiveSettings(project.value.batch, file.edits.own) : null;
   const rep = effective?.extract.replaceWith ? { path: 'in2', info: files.infos.value.get(effective.extract.replaceWith.fileId) } : null;
-  const p = file && info && effective ? plan({ info, edits: file.edits, settings: effective, silences: files.silences.value.get(file.id), ...(rep?.info ? { replacement: { path: rep.path, info: rep.info } } : {}), inputPath: 'in', outputPath: 'out' }) : null;
-  const warnings = p && !('error' in p) ? p.warnings : [];
+  const silences = file && effective ? silencesOf(files, file.id, effective) : null;
+  const p = file && info && effective ? plan({ info, edits: file.edits, settings: effective, silences, ...(rep?.info ? { replacement: { path: rep.path, info: rep.info } } : {}), inputPath: 'in', outputPath: 'out' }) : null;
+  // Known once the editor has measured the file for «Resultado».
+  const measured = file && effective && p && !('error' in p) && p.measure ? files.measurements.value.get(measureKey(file.id, file.edits, effective, silences)) : undefined;
+  const limited = measured && effective && normalizeGain(effective.normalize, measured)?.limited;
+  const warnings: Warning[] = p && !('error' in p) ? [...p.warnings, ...(limited ? (['loudness-limited'] as const) : [])] : [];
   const index = file ? project.value.files.indexOf(file) : -1;
   const example = file ? { name: file.name, info, n: index + 1, total: project.value.files.length, extension: p && !('error' in p) ? p.extension : ctx.settings.convert.format } : null;
   const label = (s: Step) => `${steps.indexOf(s) + 1} ${t(STEP_LABEL[s])}`;

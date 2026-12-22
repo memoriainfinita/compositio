@@ -5,12 +5,12 @@
 
 import type { Engine, ListenFormat } from '../engine/index.ts';
 import type { FileEdits, Silences } from '../model/edits.ts';
-import { audioTracks, type MediaInfo } from '../model/media.ts';
+import { audioTracks, chosenAudio, type MediaInfo } from '../model/media.ts';
 import type { Project } from '../model/project.ts';
 import { effectiveSettings, type OutputSettings } from '../model/settings.ts';
-import type { Files } from './files.ts';
+import { silencesOf, type Files } from './files.ts';
 
-export type EditorEngine = Pick<Engine, 'peaks' | 'measure' | 'listen' | 'queue'>;
+export type EditorEngine = Pick<Engine, 'peaks' | 'silences' | 'measure' | 'listen' | 'queue'>;
 
 const asked = new WeakMap<Files, Set<string>>();
 
@@ -61,6 +61,25 @@ export function wantAllPeaks(files: Files, engine: EditorEngine, project: Projec
   }
 }
 
+/** The silences of every file, on the track its settings choose, behind any other work. */
+export function wantAllSilences(files: Files, engine: Pick<Engine, 'silences'>, project: Project): void {
+  for (const f of project.files) {
+    const file = files.sources.value.get(f.id);
+    const info = files.infos.value.get(f.id);
+    const track = info && chosenAudio(info, effectiveSettings(project.batch, f.edits.own).extract.track)?.index;
+    if (!file || !info || track === undefined || files.silences.peek().get(f.id)?.has(track)) continue;
+    const key = `silences|${f.id}|${track}`;
+    if (!once(files, key)) continue;
+    engine.silences(file, info, track).then(
+      (s) => {
+        const all = files.silences.peek();
+        files.silences.value = new Map([...all, [f.id, new Map([...(all.get(f.id) ?? []), [track, s]])]]);
+      },
+      () => forget(files, key),
+    );
+  }
+}
+
 export function wantListening(files: Files, engine: EditorEngine, id: string, track: number, format: ListenFormat): void {
   const file = files.sources.value.get(id);
   const info = files.infos.value.get(id);
@@ -78,7 +97,7 @@ export const measureKey = (id: string, edits: FileEdits, settings: OutputSetting
 export function wantMeasurement(files: Files, engine: EditorEngine, id: string, edits: FileEdits, settings: OutputSettings): void {
   const file = files.sources.value.get(id);
   const info = files.infos.value.get(id);
-  const silences = files.silences.value.get(id) ?? null;
+  const silences = silencesOf(files, id, settings);
   if (!file || !info || !settings.normalize.enabled) return;
   const key = measureKey(id, edits, settings, silences);
   if (files.measurements.value.has(key) || !once(files, key)) return;

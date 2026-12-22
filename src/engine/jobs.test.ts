@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { defaultEdits } from '../model/edits.ts';
 import { clip, media, videoTrack } from '../model/fixtures.ts';
+import type { MixClip } from '../model/mix.ts';
+import { defaultMix } from '../model/timeline.ts';
 import { defaultSettings, effectiveSettings } from '../model/settings.ts';
-import { detectSilences, extractFrame, probeFile, processFile } from './jobs.ts';
+import { detectSilences, extractFrame, mixFiles, probeFile, processFile } from './jobs.ts';
 import type { RunOptions, RunRequest, RunResult, Runner } from './runner.ts';
 import wav from './fixtures/probe-tone-wav.json';
 
@@ -62,7 +64,7 @@ describe('jobs', () => {
       },
       (req, o) => {
         o?.onProgress?.(0.5);
-        expect(req.args.join(' ')).toContain('measured_I=-20');
+        expect(req.args.join(' ')).toContain('volume=1.50dB');
         return { files: new Map([['result', new Blob(['ok'])]]) };
       },
     );
@@ -74,6 +76,43 @@ describe('jobs', () => {
     expect(r.measurement).toMatchObject({ kind: 'loudnorm', i: -20 });
     expect(seen.map((x) => Number(x.toFixed(6)))).toEqual([0.3, 0.65, 1]);
     expect(runner.requests.map((q) => q.duration)).toEqual([100, 100]);
+  });
+
+  it('says when the peak limit keeps the file from the loudness asked for', async () => {
+    const measured = (tp: string) => () => ({ log: ['[Parsed_loudnorm_0 @ 0x1]', `{ "input_i" : "-20.00", "input_tp" : "${tp}", "input_lra" : "5.00", "input_thresh" : "-30.00", "target_offset" : "0.10" }`] });
+    const out = () => ({ files: new Map([['result', new Blob(['ok'])]]) });
+    const settings = effectiveSettings(defaultSettings(), { normalize: { enabled: true } });
+    const run = (tp: string) => processFile(fakeRunner(measured(tp), out), file, { info: media(), edits: defaultEdits(), settings });
+    expect((await run('-3.00')).warnings).toEqual(['loudness-limited']);
+    expect((await run('-10.00')).warnings).toEqual([]);
+  });
+
+  it('finds the silences of the chosen track itself when they are not known yet', async () => {
+    const two = media({ tracks: [0, 1].map((index) => ({ kind: 'audio' as const, index, codec: 'pcm_s16le', channels: 2, sampleRate: 48000 })) });
+    const settings = effectiveSettings(defaultSettings(), { extract: { track: 1 }, trim: { silence: true } });
+    const runner = fakeRunner(
+      () => ({ log: ['silence_start: 0', 'silence_end: 3 | silence_duration: 3'] }),
+      () => ({ files: new Map([['result', new Blob(['ok'])]]) }),
+    );
+    await processFile(runner, file, { info: two, edits: defaultEdits(), settings, silences: null });
+    expect(runner.requests[0]?.args).toContain('0:a:1');
+    expect(runner.requests[1]?.args.join(' ')).toContain('-ss 3.000000 -t 117.000000');
+
+    const known = fakeRunner(() => ({ files: new Map([['result', new Blob(['ok'])]]) }));
+    await processFile(known, file, { info: two, edits: defaultEdits(), settings, silences: { head: 5, tail: 120 } });
+    expect(known.requests[0]?.args.join(' ')).toContain('-ss 5.000000');
+  });
+
+  it('a mix finds them too, once per file', async () => {
+    const settings = effectiveSettings(defaultSettings(), { trim: { silence: true } });
+    const clip = (id: string): MixClip => ({ clip: { id, fileId: 'f', kind: 'audio', transitionIn: null }, info: media(), edits: defaultEdits(), settings, silences: null });
+    const runner = fakeRunner(
+      () => ({ log: ['silence_start: 0', 'silence_end: 3 | silence_duration: 3'] }),
+      () => ({ files: new Map([['mix', new Blob(['ok'])]]) }),
+    );
+    await mixFiles(runner, { clips: [clip('a'), clip('b')], files: [file, file], mix: defaultMix(), measured: new Map() });
+    expect(runner.requests).toHaveLength(2);
+    expect(runner.requests[1]?.args.filter((a) => a === '3.000000')).toHaveLength(2);
   });
 
   it('refuses a file the plan cannot process before running anything', async () => {

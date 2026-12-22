@@ -5,6 +5,7 @@
 import { useComputed, useSignal } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { editorTrack, measureKey, wantListening, wantMeasurement, wantPeaks } from '../../app/editor.ts';
+import { silencesOf } from '../../app/files.ts';
 import { useApp } from '../../app/state.ts';
 import { t, type Key } from '../../i18n/index.ts';
 import type { FileEdits } from '../../model/edits.ts';
@@ -83,7 +84,7 @@ function Stage({ file, info, compact }: { file: FileRef; info: MediaInfo; compac
   const track = editorTrack(info, settings);
   // A video without sound has a picture and a timeline, but no waveform and nothing to compare.
   const hasAudio = audioTracks(info).length > 0;
-  const silences = files.silences.value.get(file.id) ?? null;
+  const silences = silencesOf(files, file.id, settings);
   const fadesOff = settings.extract.mode === 'copy';
 
   const view = useSignal(fit(duration));

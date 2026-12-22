@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { emptyPeaks } from '../../engine/peaks.ts';
 import { defaultEdits } from '../../model/edits.ts';
 import { defaultSettings } from '../../model/settings.ts';
-import { fadeGain, gainAt, normalizeDb, preview } from './preview.ts';
+import { fadeGain, gainAt, preview } from './preview.ts';
+import { normalizeGain } from '../../model/operations.ts';
 import { clampView, fit, follow, MIN_SPAN, pan, parseClock, peakRange, timeToX, xToTime, zoomAt } from './view.ts';
 
 describe('view', () => {
@@ -85,9 +86,9 @@ describe('preview', () => {
     s.normalize = { ...s.normalize, enabled: true, lufs: -14 };
     const unmeasured = preview(defaultEdits(), 20, s, null, null);
     expect(unmeasured).toMatchObject({ gain: 1, unmeasured: true });
-    const m = { kind: 'loudnorm' as const, i: -20, tp: -3, lra: 5, thresh: -30, offset: 0 };
+    const m = { kind: 'loudnorm' as const, i: -20, tp: -10, lra: 5, thresh: -30, offset: 0 };
     expect(preview(defaultEdits(), 20, s, null, m).gain).toBeCloseTo(10 ** (6 / 20));
-    expect(normalizeDb({ ...s.normalize, mode: 'peak', peak: -1 }, { kind: 'volume', maxVolume: -7 })).toBe(6);
+    expect(normalizeGain({ ...s.normalize, mode: 'peak', peak: -1 }, { kind: 'volume', maxVolume: -7 })).toEqual({ db: 6, limited: false });
   });
 
   it('copying the track keeps only the cut', () => {

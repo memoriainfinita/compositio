@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { download, finished, separateDownloads, summarize } from '../../app/output.ts';
-import { useApp } from '../../app/state.ts';
+import { useApp, type AppState } from '../../app/state.ts';
 import type { JobView, Processed } from '../../engine/index.ts';
 import { formatNumber, t, type Key } from '../../i18n/index.ts';
 import { stem } from '../../model/naming.ts';
@@ -20,6 +20,12 @@ function useJobs(): JobView[] {
   const [jobs, setJobs] = useState<JobView[]>(() => engine?.queue.jobs() ?? []);
   useEffect(() => engine?.queue.subscribe(setJobs), [engine]);
   return jobs.filter((j) => j.priority === 'user');
+}
+
+/** Downloads results and marks them, so leaving the page no longer asks about them. */
+async function take(exports: AppState['exports'], entries: readonly { id: string; name: string; blob: Blob }[], zipName: string, together: boolean): Promise<void> {
+  await download(entries, zipName, together);
+  exports.saved.value = new Set([...exports.saved.value, ...entries.map((e) => e.id)]);
 }
 
 const percent = (x: number) => `${formatNumber(Math.round(x * 100))} %`;
@@ -51,6 +57,7 @@ function JobRow({ job }: { job: JobView }) {
       </div>
       {(job.status === 'running' || job.status === 'queued') && <progress class="job-progress" max={1} value={job.progress} aria-label={`${job.label}: ${status}`} />}
       {job.status === 'failed' && <p class="job-error small">{t(`engineError.${job.error === 'invalid-input' && job.detail && SPECIFIC.has(job.detail) ? job.detail : (job.error ?? 'ffmpeg-failed')}` as Key)}</p>}
+      {result?.warnings.includes('loudness-limited') && <p class="small">{t('warning.loudness-limited')}</p>}
       <div class="job-actions">
         {(job.status === 'running' || job.status === 'queued') && (
           <button type="button" class="button small-button" onClick={() => queue.cancel(job.id)}>
@@ -63,7 +70,7 @@ function JobRow({ job }: { job: JobView }) {
           </button>
         )}
         {result && (
-          <button type="button" class="button small-button" onClick={() => void download([{ name: job.label, blob: result.blob }], '', false)}>
+          <button type="button" class="button small-button" onClick={() => void take(exports, [{ id: job.id, name: job.label, blob: result.blob }], '', false)}>
             {t('queue.download')}
           </button>
         )}
@@ -95,11 +102,11 @@ export function ExportsList() {
         ))}
       </ul>
       <div class="row wrap dialog-actions">
-        <button type="button" class="button primary" disabled={marked.length === 0} onClick={() => void download(marked, zipName, !separate)}>
+        <button type="button" class="button primary" disabled={marked.length === 0} onClick={() => void take(exports, marked, zipName, !separate)}>
           {t('queue.downloadChecked', { n: formatNumber(marked.length) })}
         </button>
         {separate && marked.length > 1 && (
-          <button type="button" class="button" onClick={() => void download(marked, zipName, true)}>
+          <button type="button" class="button" onClick={() => void take(exports, marked, zipName, true)}>
             {t('queue.asZip')}
           </button>
         )}

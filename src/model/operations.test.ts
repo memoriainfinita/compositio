@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultEdits, type FileEdits } from './edits.ts';
 import { clip, media, mp3, track, videoTrack } from './fixtures.ts';
 import type { MediaInfo } from './media.ts';
-import { frameArgs, OPERATIONS, parseMeasurement, plan, type JobPlan, type PlanInput } from './operations.ts';
+import { normalizeGain, frameArgs, OPERATIONS, parseMeasurement, plan, type JobPlan, type PlanInput } from './operations.ts';
 import { defaultSettings, effectiveSettings, type Overrides } from './settings.ts';
 
 const input = (info: MediaInfo, own: Overrides = {}, edits: Partial<FileEdits> = {}): PlanInput => ({
@@ -81,18 +81,27 @@ describe('plan', () => {
   it('normalizes to LUFS in two passes', () => {
     const p = ok(plan(input(media(), { normalize: { enabled: true } })));
     expect(p.measure?.kind).toBe('loudnorm');
-    expect(p.measure?.args.join(' ')).toBe('-hide_banner -nostdin -y -i /in/song -map 0:a:0 -af loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json -f null -');
+    expect(p.measure?.args.join(' ')).toBe('-hide_banner -nostdin -y -i /in/song -map 0:a:0 -af loudnorm=print_format=json -f null -');
     expect(p.render()).toEqual({ error: 'missing-measurement' });
     const m = { kind: 'loudnorm' as const, i: -20.1, tp: -3.2, lra: 7.5, thresh: -30.4, offset: 0.3 };
     expect(render(p, m)).toContain(
-      '-af loudnorm=I=-14:TP=-1.5:LRA=11:measured_I=-20.1:measured_TP=-3.2:measured_LRA=7.5:measured_thresh=-30.4:offset=0.3:linear=true:print_format=summary,aresample=48000,aformat=channel_layouts=stereo',
+      '-af volume=1.70dB -c:a',
     );
+  });
+
+  it('normalizes with one gain, held back by the true peak', () => {
+    const n = defaultSettings().normalize;
+    const m = (i: number, tp: number) => ({ kind: 'loudnorm' as const, i, tp, lra: 7, thresh: -30, offset: 0 });
+    expect(normalizeGain(n, m(-20, -10))).toEqual({ db: 6, limited: false });
+    expect(normalizeGain(n, m(-29, -4.5))).toEqual({ db: 3, limited: true });
+    expect(normalizeGain(n, m(-8, -0.5))).toEqual({ db: -6, limited: false });
+    expect(normalizeGain(n, m(-Infinity, -Infinity))).toBeNull();
   });
 
   it('normalizes to peak with the measured maximum', () => {
     const p = ok(plan(input(media(), { normalize: { enabled: true, mode: 'peak', peak: -1 } })));
     expect(p.measure?.args).toContain('volumedetect');
-    expect(render(p, { kind: 'volume', maxVolume: -6.5 })).toContain('-af volume=5.50dB,aresample=48000');
+    expect(render(p, { kind: 'volume', maxVolume: -6.5 })).toContain('-af volume=5.50dB -c:a');
     expect(p.render({ kind: 'volume', maxVolume: -Infinity })).toEqual({ error: 'silent-input' });
   });
 
@@ -262,7 +271,7 @@ describe('plan, video', () => {
   it('measures a replaced sound on the replacement alone', () => {
     const own = { extract: { kind: 'video' as const, audio: 'replace' as const, replaceWith: { fileId: 'b', track: 0 } }, normalize: { enabled: true } };
     const p = ok(plan({ ...input(clip(), own), replacement: { path: '/in/other', info: media() } }));
-    expect(p.measure?.args.join(' ')).toBe('-hide_banner -nostdin -y -i /in/other -map 0:a:0 -af loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json -t 120.000000 -f null -');
+    expect(p.measure?.args.join(' ')).toBe('-hide_banner -nostdin -y -i /in/other -map 0:a:0 -af loudnorm=print_format=json -t 120.000000 -f null -');
   });
 
   it('copies the streams as they are, in the container that fits', () => {

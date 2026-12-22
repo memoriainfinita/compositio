@@ -78,6 +78,7 @@ const NormalizeSchema = v.object({
   mode: v.optional(v.picklist(['lufs', 'peak']), 'lufs'),
   lufs: v.optional(v.pipe(v.number(), v.minValue(-70), v.maxValue(-5)), -14),
   truePeak: v.optional(v.pipe(v.number(), v.minValue(-9), v.maxValue(0)), -1.5),
+  /** No longer used: normalizing is one gain, which keeps the range. Kept so saved documents still read. */
   lra: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(50)), 11),
   peak: v.optional(v.pipe(v.number(), v.minValue(-30), v.maxValue(0)), -1),
 });

@@ -15,7 +15,7 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'list',
   use: { trace: 'retain-on-failure' },
   projects: [
-    { name: 'app', testMatch: /(service-worker|ui|files|editor|output|video|video-mix|mix|montages|pwa)\.spec\.ts/, use: { ...firefox(), locale: 'es-ES', baseURL: 'http://127.0.0.1:4174/' } },
+    { name: 'app', testMatch: /(service-worker|tabs|ui|files|editor|output|video|video-mix|mix|montages|pwa)\.spec\.ts/, use: { ...firefox(), locale: 'es-ES', baseURL: 'http://127.0.0.1:4174/' } },
     // The interface again in the light theme.
     { name: 'app-light', testMatch: /(ui|files|editor|output|video|video-mix|mix|montages|pwa)\.spec\.ts/, grep: /@a11y/, use: { ...firefox(1), locale: 'es-ES', baseURL: 'http://127.0.0.1:4174/' } },
     { name: 'engine', testMatch: /(engine|webcodecs)\.spec\.ts/, use: { ...firefox(), baseURL: 'http://127.0.0.1:4176/' } },

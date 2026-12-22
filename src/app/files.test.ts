@@ -18,23 +18,17 @@ const clip = (duration: number): MediaInfo => ({
 });
 
 /** Probes by name: `*.mp4` is video, `broken*` fails, `empty*` has no tracks; durations from the name's digits. */
-function fakeEngine(multithread = true): Analyzer & { probed: string[]; silenced: string[] } {
+function fakeEngine(multithread = true): Analyzer & { probed: string[] } {
   const probed: string[] = [];
-  const silenced: string[] = [];
   return {
     multithread,
     probed,
-    silenced,
     async probe(file) {
       probed.push(file.name);
       if (file.name.startsWith('broken')) throw new Error('unreadable');
       if (file.name.startsWith('empty')) return { ...audio(1), tracks: [] };
       const seconds = Number(/\d+/.exec(file.name)?.[0] ?? 1);
       return file.name.endsWith('.mp4') ? clip(seconds) : audio(seconds);
-    },
-    async silences(file, info) {
-      silenced.push(file.name);
-      return { head: 0, tail: info.duration };
     },
   };
 }
@@ -67,8 +61,6 @@ describe('adding files', () => {
     expect(files.infos.value.get(ids[1]!)?.duration).toBe(20);
     expect(files.analyzing.value).toBeNull();
     await tick();
-    expect(engine.silenced).toEqual(['3.wav', '20.wav', '100.wav']);
-    expect(files.silences.value.size).toBe(3);
 
     store.undo();
     expect(store.get().files).toEqual([]);
@@ -126,7 +118,6 @@ describe('adding files', () => {
     await addIncoming(store, files, engine, batch(f('a.mp4')));
     await addIncoming(store, files, engine, batch(f('b.mp4')));
     expect(files.alerts.value.map((a) => a.kind)).toEqual(['single-thread']);
-    expect(engine.silenced).toEqual(['song.wav']);
   });
 
   it('pairs the missing files of a restored session without adding them', async () => {

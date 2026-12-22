@@ -3,7 +3,7 @@
 
 import type { VideoJob } from '../../model/operations.ts';
 import { classify, EngineError, type RunOptions } from '../runner.ts';
-import { newOutputName, readOutput, removeOutput } from './opfs.ts';
+import { holdTab, newOutputName, readOutput, removeOutput } from './opfs.ts';
 import type { MixRequest, RunRequest, WorkerMessage, WorkerRequest } from './protocol.ts';
 
 export interface WebCodecsOutput {
@@ -32,6 +32,8 @@ export async function runMixWebCodecs(job: MixJob, options: RunOptions = {}): Pr
 }
 
 async function drive(request: (out: string) => WorkerRequest, { signal, onProgress }: RunOptions): Promise<WebCodecsOutput> {
+  if (signal?.aborted) throw new EngineError('cancelled');
+  await holdTab();
   if (signal?.aborted) throw new EngineError('cancelled');
   const out = newOutputName();
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });

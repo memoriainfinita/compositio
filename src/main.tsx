@@ -7,11 +7,12 @@ import { createMontageLibrary } from './app/montages.ts';
 import { createPresetStore, starterPresets } from './app/presets.ts';
 import { bindAppSettings, videoEngine } from './app/settings.ts';
 import { takeShared, wasShared } from './app/share.ts';
-import { createAppState } from './app/state.ts';
+import { claimSession } from './app/session.ts';
+import { createAppState, losesResults } from './app/state.ts';
 import { createEngine, sweepOutputs } from './engine/index.ts';
 import { bindDocumentLang, lang, resolveLang, t } from './i18n/index.ts';
 import type { Preset } from './model/formats.ts';
-import { emptyProject } from './model/project.ts';
+import { emptyProject, newId } from './model/project.ts';
 import { createStore } from './model/store.ts';
 import { createAutosave, openStorage, type Storage } from './model/storage.ts';
 import { startServiceWorker } from './sw/register.ts';
@@ -33,15 +34,7 @@ async function boot() {
   const session = (await storage?.loadSession()) ?? { ok: true as const, value: null };
 
   const store = createStore(session.ok && session.value ? session.value : emptyProject());
-  // A saved session this version cannot read is never overwritten: a newer version may still.
-  if (storage && session.ok) {
-    const autosave = createAutosave((p: ReturnType<typeof store.get>) => storage.saveSession(p), (e) => console.error('autosave', e));
-    store.subscribe((p) => autosave.schedule(p));
-    addEventListener('pagehide', () => void autosave.flush());
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void autosave.flush());
-  } else if (!session.ok) {
-    console.warn('saved session not readable', session.error);
-  }
+  const opened = store.get();
 
   // Presets this version cannot read are never overwritten either; a first run gets the starters.
   const loaded = (await storage?.loadPresets()) ?? { ok: true as const, value: null };
@@ -63,6 +56,28 @@ async function boot() {
   bindAppSettings(settings?.ok ? settings.value : null, (s) => void storage?.saveSettings(s).catch((e) => console.error('settings', e)));
   const engine = createEngine(undefined, undefined, () => videoEngine.value);
   const app = createAppState(store, engine, presets, montages);
+  // A saved session this version cannot read is never overwritten: a newer version may still.
+  if (storage && session.ok) {
+    void claimSession().then((mine) => {
+      if (!mine) {
+        app.files.alerts.value = [...app.files.alerts.value, { id: newId(), kind: 'other-tab' }];
+        return;
+      }
+      const autosave = createAutosave((p: ReturnType<typeof store.get>) => storage.saveSession(p), (e) => console.error('autosave', e));
+      store.subscribe((p) => autosave.schedule(p));
+      if (store.get() !== opened) autosave.schedule(store.get());
+      addEventListener('pagehide', () => void autosave.flush());
+      document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void autosave.flush());
+    });
+  } else if (!session.ok) {
+    console.warn('saved session not readable', session.error);
+  }
+
+  // Results live as long as the page: the browser asks before leaving with some not downloaded.
+  let leaving = false;
+  addEventListener('beforeunload', (e) => {
+    if (!leaving && losesResults(app)) e.preventDefault();
+  });
   addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     installPrompt.value = e as unknown as InstallPrompt;
@@ -79,7 +94,14 @@ async function boot() {
     });
   }
 
-  void startServiceWorker((apply) => (app.update.value = apply));
+  // Asked before the new version takes over: once it has, staying would leave the page without its files.
+  void startServiceWorker((apply) => {
+    app.update.value = () => {
+      if (losesResults(app) && !confirm(t('app.losesResults'))) return;
+      leaving = true;
+      apply();
+    };
+  });
 
   // The engine loads while the person looks at the start screen (canvas «Inicio»).
   if (import.meta.env.PROD) {

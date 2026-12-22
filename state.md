@@ -1,6 +1,6 @@
 ---
 created: 2026-10-27
-last_updated: 2026-11-21
+last_updated: 2026-12-22
 ---
 
 # compositio — state
@@ -13,7 +13,7 @@ Web estática en GitHub Pages, en PC y móvil, para preparar audio y vídeo de e
 
 ## Status
 
-**Retomar por:** esperar lo que digan los usuarios y arreglar lo que salga. Lo que no se ha podido probar está en el TODO (dispositivos reales).
+**Retomar por:** los seis arreglos de la auditoría del 2026-12-22 están en `main` en local, sin subir ni publicar (lista en `CHANGELOG.md`, «Unreleased»). Lo que no se ha podido probar está en el TODO (dispositivos reales).
 
 **Fase:** terminado por ahora (dicho por mykl el 2026-11-21: queda publicada la 0.2.0 y se espera a ver qué dicen los usuarios). Lo aparcado (desentrelazado, HDR a SDR, Hap Alpha) espera a ese uso real.
 
@@ -31,7 +31,9 @@ Web estática en GitHub Pages, en PC y móvil, para preparar audio y vídeo de e
 - Hoja de ruta y plan de la fase 1 escritos: `docs/design/plan-2026-10-27.md`
 - Librería de zip: client-zip 2.5.1 (2026-10-27)
 - Service worker propio (`src/sw/`, sin vite-plugin-pwa): cabeceras COOP/COEP, app precacheada, núcleos de ffmpeg en caché al primer uso, versión nueva solo al aceptarla; la app precacheada se busca con `ignoreVary`. Sin cubrir por e2e: la recarga tras Ctrl+Mayús+R
-- Silencios detectados, información del medio y selección viven en la sesión: ni se guardan ni se deshacen
+- Silencios detectados (por archivo y pista), información del medio y selección viven en la sesión: ni se guardan ni se deshacen. Un trabajo que los necesita y no los tiene los busca él mismo
+- Normalizar a LUFS: `loudnorm` solo mide; se aplica una ganancia única (`volume`) limitada por el pico verdadero, con aviso `loudness-limited` si no llega (2026-12-22). `normalize.lra` queda en el formato sin uso, para leer documentos guardados
+- Varias pestañas: cada una retiene un Web Lock (`compositio-tab-<id>`) y sus salidas en OPFS llevan ese id, así que el barrido solo borra las de pestañas cerradas. Autoguarda solo la que tiene `compositio-session`; otra pestaña no toma el relevo hasta recargarse
 - Arranque: lee ajustes y sesión de IndexedDB, autoguardado del proyecto (nunca sobre una sesión que no sabe leer) y carga del motor en segundo plano en producción (`data-engine` en `<html>`)
 - CSP estricta: `<meta>` en la build y cabecera con `frame-ancestors 'none'` desde el service worker (`build/csp.ts`); sin `data:` (`assetsInlineLimit: 0`). Comprobada sin violaciones con el motor cargado
 - Service worker: el núcleo de ffmpeg se sirve mientras se guarda en caché (`waitUntil`), y una segunda petición espera a que acabe de guardarse
@@ -40,6 +42,7 @@ Web estática en GitHub Pages, en PC y móvil, para preparar audio y vídeo de e
 
 ## Patterns
 
+- [ffmpeg] `loudnorm` con `linear=true` pasa a modo dinámico sin avisar si la ganancia no cabe bajo el pico o el rango medido supera el objetivo: usarlo solo para medir. Confirmed 2026-12.
 - [ffmpeg] Mezcla continua con `acrossfade` encadenado en un solo filtergraph, cada pista antes a `aresample=44100,aformat=fltp:stereo`. Confirmed 2026-10.
 - [ffmpeg] Filtergraph largo a archivo con `-/filter_complex <file>` (ffmpeg 8.1.1 nativo) para no superar el límite de línea de comandos. Confirmed 2026-10.
 - [ffmpeg.wasm] Es ffmpeg 5.1.4: sin `-/filter_complex`; el grafo va en línea (sin límite de argumentos) o con `-filter_complex_script`. Confirmed 2026-10.
@@ -75,4 +78,5 @@ Web estática en GitHub Pages, en PC y móvil, para preparar audio y vídeo de e
 ## TODO
 
 - [ ] Sin comprobar en un dispositivo real: arrastre del encuadre con el dedo en un móvil, Firefox de Android más allá de H.264 por ffmpeg.wasm, HAP en un reproductor con sonido y en Hap Q, y la velocidad de HAP en el móvil
+- [ ] De la auditoría del 2026-12-22, sin hacer: página en blanco si falla la lectura de IndexedDB al arrancar; la portada anuncia 31 MB de motor y comprimido son unos 10; sin descripción ni imagen para compartir en `index.html`; actualizar dependencias de desarrollo con avisos (vite, cross-spawn, minimatch, semver); los presets de dos pestañas aún se pisan
 - [ ] Aparcado: desentrelazado y mapeo de tonos HDR a SDR (el plan avisa con `hdr-not-mapped`); Hap Alpha (ninguna fuente de WebCodecs trae alfa)

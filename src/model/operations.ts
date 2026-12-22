@@ -45,7 +45,9 @@ export type Warning =
   | 'slow-video'
   | 'webcodecs-fallback'
   | 'mix-ignores-speed'
-  | 'video-curve-linear';
+  | 'video-curve-linear'
+  /** The loudness asked for does not fit under the true peak limit: the result stays below it. */
+  | 'loudness-limited';
 
 export type PlanError =
   | 'no-audio-track'
@@ -283,27 +285,33 @@ const picture: Operation = {
   },
 };
 
+/**
+ * What normalizing raises or lowers, in dB, from the first pass. Always one gain for the whole file,
+ * so its dynamics stay as they were; `limited` when the true peak limit keeps it from the loudness
+ * asked for. Null for a silent file or a measurement of the other mode.
+ */
+export function normalizeGain(n: OutputSettings['normalize'], m: Measurement): { db: number; limited: boolean } | null {
+  if (n.mode === 'peak') return m.kind === 'volume' && Number.isFinite(m.maxVolume) ? { db: n.peak - m.maxVolume, limited: false } : null;
+  if (m.kind !== 'loudnorm' || !Number.isFinite(m.i) || !Number.isFinite(m.tp)) return null;
+  const wanted = n.lufs - m.i;
+  const room = n.truePeak - m.tp;
+  // Less than a tenth is not worth a warning.
+  return { db: Math.min(wanted, room), limited: wanted - room > 0.1 };
+}
+
 const normalize: Operation = {
   id: 'normalize',
   tracks: ['audio'],
   apply(d, ctx, m) {
     const n = ctx.input.settings.normalize;
     if (ctx.mode !== 'encode' || !n.enabled || ctx.audio !== 'real') return;
-    if (n.mode === 'peak') {
-      if (!m) return void d.filters.push('volumedetect');
-      if (m.kind !== 'volume') return { error: 'missing-measurement' };
-      if (!Number.isFinite(m.maxVolume)) return { error: 'silent-input' };
-      d.filters.push(`volume=${(n.peak - m.maxVolume).toFixed(2)}dB`);
-      return;
-    }
-    const target = `I=${n.lufs}:TP=${n.truePeak}:LRA=${n.lra}`;
-    if (!m) return void d.filters.push(`loudnorm=${target}:print_format=json`);
-    if (m.kind !== 'loudnorm') return { error: 'missing-measurement' };
-    if (![m.i, m.tp, m.lra, m.thresh].every(Number.isFinite)) return { error: 'silent-input' };
-    d.filters.push(
-      `loudnorm=${target}:measured_I=${m.i}:measured_TP=${m.tp}:measured_LRA=${m.lra}` +
-        `:measured_thresh=${m.thresh}:offset=${m.offset}:linear=true:print_format=summary`,
-    );
+    // loudnorm only measures. Applying it too would compress the file whenever the gain does not fit
+    // under the peak, even when asked to be linear.
+    if (!m) return void d.filters.push(n.mode === 'peak' ? 'volumedetect' : 'loudnorm=print_format=json');
+    if (m.kind !== (n.mode === 'peak' ? 'volume' : 'loudnorm')) return { error: 'missing-measurement' };
+    const gain = normalizeGain(n, m);
+    if (!gain) return { error: 'silent-input' };
+    d.filters.push(`volume=${gain.db.toFixed(2)}dB`);
   },
 };
 
@@ -338,13 +346,8 @@ const convert: Operation = {
     const deep = ctx.format === 'wav' || ctx.format === 'flac' ? c.bitDepth : null;
     // Lossy sources decode to float, so they count as deeper than 16 bits.
     const dither = deep === 16 && c.dither && (ctx.track.bitDepth ?? 32) > 16;
-    // loudnorm works at 192 kHz, so after it the rate is always set back.
-    const resample = ctx.rate !== ctx.track.sampleRate || (ctx.input.settings.normalize.enabled && ctx.audio === 'real') || dither;
+    const resample = ctx.rate !== ctx.track.sampleRate || dither;
     if (resample && ctx.audio === 'real') d.filters.push(`aresample=${ctx.rate}${dither ? ':osf=s16:dither_method=triangular' : ''}`);
-    // ffmpeg 5.1 (ffmpeg.wasm) cannot negotiate the channel layout after loudnorm; it is set here.
-    const n = ctx.input.settings.normalize;
-    const layout = channelLayout(c.channels === 'source' ? ctx.track.channels : c.channels, c.channels === 'source' ? ctx.track.channelLayout : undefined);
-    if (n.enabled && n.mode === 'lufs' && layout && ctx.audio === 'real') d.filters.push(`aformat=channel_layouts=${layout}`);
     if (c.channels !== 'source') d.codec.push('-ac', String(c.channels));
     switch (ctx.format) {
       case 'wav':

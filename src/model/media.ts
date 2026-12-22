@@ -59,6 +59,9 @@ export interface MediaInfo {
 
 export const LOSSY_AUDIO = new Set(['mp3', 'aac', 'opus', 'vorbis', 'wmav2', 'ac3', 'eac3']);
 
+/** The audio track a file's settings choose, or its first when that one is not there. */
+export const chosenAudio = (info: MediaInfo, index: number): AudioTrack | undefined => audioTracks(info).find((t) => t.index === index) ?? audioTracks(info)[0];
+
 export const audioTracks = (info: MediaInfo): AudioTrack[] =>
   info.tracks.filter((t): t is AudioTrack => t.kind === 'audio');
 

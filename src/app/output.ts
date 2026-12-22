@@ -10,7 +10,7 @@ import { applyPattern, disambiguate } from '../model/naming.ts';
 import { plan, type PlanError } from '../model/operations.ts';
 import type { Project } from '../model/project.ts';
 import { effectiveSettings, type OutputSettings } from '../model/settings.ts';
-import type { Files } from './files.ts';
+import { silencesOf, type Files } from './files.ts';
 
 export interface Prepared {
   id: string;
@@ -60,7 +60,7 @@ export function prepare(project: Project, files: Files, ids: readonly string[], 
     const info = files.infos.value.get(ref.id);
     if (!file || !info) continue;
     const settings = settingsFor(ref);
-    const silences = files.silences.value.get(ref.id) ?? null;
+    const silences = silencesOf(files, ref.id, settings);
     const rep = replacementFor(files, settings);
     const p = plan({ info, edits: ref.edits, settings, silences, ...(rep ? { replacement: { path: 'in2', info: rep.info } } : {}), inputPath: 'in', outputPath: 'out' });
     if ('error' in p) refused.push({ id: ref.id, name: ref.name, error: p.error });
@@ -104,7 +104,7 @@ export type Saver = (name: string, blob: Blob) => void;
 export function jobInput(files: Files, project: Project, item: Pick<Prepared, 'id' | 'info' | 'settings'>): FileJob {
   const ref = project.files.find((f) => f.id === item.id)!;
   const rep = replacementFor(files, item.settings);
-  return { info: item.info, edits: ref.edits, settings: item.settings, silences: files.silences.value.get(item.id) ?? null, ...(rep ? { replacement: rep } : {}) };
+  return { info: item.info, edits: ref.edits, settings: item.settings, silences: silencesOf(files, item.id, item.settings), ...(rep ? { replacement: rep } : {}) };
 }
 
 export interface Slowness {

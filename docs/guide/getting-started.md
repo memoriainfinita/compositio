@@ -39,4 +39,4 @@ Check the files, press «Process N checked» (with none checked, «Process this 
 
 For more than one file at once, see [Batches](batches.md).
 
-Undo and redo are Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y), up to 200 steps. The work in progress is saved in the browser as you go: reopening the page brings it back, with its files listed as missing until they are added again.
+Undo and redo are Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y), up to 200 steps. The work in progress is saved in the browser as you go: reopening the page brings it back, with its files listed as missing until they are added again. With compositio open in several tabs, only the first saves its work in progress; the others say so, and keep theirs if you save it as a montage. Leaving the page with results not downloaded asks first.

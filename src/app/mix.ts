@@ -12,7 +12,7 @@ import { stem } from '../model/naming.ts';
 import type { Project } from '../model/project.ts';
 import { effectiveSettings } from '../model/settings.ts';
 import { layout, timesCsv, type Layout, type MixSettings, type Transition } from '../model/timeline.ts';
-import type { Files } from './files.ts';
+import { silencesOf, type Files } from './files.ts';
 import { save, type Saver } from './output.ts';
 
 /** Loudness measured for matching, by `measureKeyOf`; it outlives a single mix. */
@@ -36,7 +36,8 @@ export function mixClips(project: Project, files: Files): { clips: MixClip[]; fi
       missing.push(clip.id);
       continue;
     }
-    clips.push({ clip, info, edits: ref.edits, settings: effectiveSettings(project.batch, ref.edits.own), silences: files.silences.value.get(clip.fileId) ?? null });
+    const settings = effectiveSettings(project.batch, ref.edits.own);
+    clips.push({ clip, info, edits: ref.edits, settings, silences: silencesOf(files, clip.fileId, settings) });
     sources.push(file);
   }
   return { clips, files: sources, missing };

@@ -6,27 +6,30 @@ import { signal, type Signal } from '@preact/signals';
 import type { Peaks } from '../engine/peaks.ts';
 import type { Silences } from '../model/edits.ts';
 import type { Measurement } from '../model/operations.ts';
-import { audioTracks, isVideo, type MediaInfo } from '../model/media.ts';
+import { chosenAudio, isVideo, type MediaInfo } from '../model/media.ts';
 import { addFiles, newId } from '../model/project.ts';
+import type { OutputSettings } from '../model/settings.ts';
 import type { Store } from '../model/store.ts';
 import { sortIncoming, type Incoming } from './intake.ts';
 
 export type Alert =
   | { id: string; kind: 'too-big'; name: string; size: number }
   | { id: string; kind: 'not-media'; names: string[] }
-  | { id: string; kind: 'single-thread' };
+  | { id: string; kind: 'single-thread' }
+  /** Another tab has the work in progress: this one does not save it by itself. */
+  | { id: string; kind: 'other-tab' };
 
 /** What the files need from the engine. */
 export interface Analyzer {
   multithread: boolean;
   probe(file: File): Promise<MediaInfo>;
-  silences(file: File, info: MediaInfo, track?: number): Promise<Silences>;
 }
 
 export interface Files {
   sources: Signal<ReadonlyMap<string, File>>;
   infos: Signal<ReadonlyMap<string, MediaInfo>>;
-  silences: Signal<ReadonlyMap<string, Silences>>;
+  /** By file and audio track: each track has its own. */
+  silences: Signal<ReadonlyMap<string, ReadonlyMap<number, Silences>>>;
   /** Files in the batch: the ones «Procesar» takes. Never a missing file. */
   selected: Signal<ReadonlySet<string>>;
   /** The file in the editor. */
@@ -40,6 +43,13 @@ export interface Files {
   listening: Signal<ReadonlyMap<string, string>>;
   /** Normalizing's first pass, by file and by what it depends on (`measureKey`). */
   measurements: Signal<ReadonlyMap<string, Measurement>>;
+}
+
+/** The silences of the track the settings choose; null while they are not found. */
+export function silencesOf(files: Files, id: string, settings: OutputSettings): Silences | null {
+  const info = files.infos.value.get(id);
+  const track = info && chosenAudio(info, settings.extract.track);
+  return (track && files.silences.value.get(id)?.get(track.index)) ?? null;
 }
 
 export function createFiles(store: Store): Files {
@@ -81,7 +91,7 @@ export interface AddReport {
 
 /**
  * Takes one batch into the project: filters it, probes every file in the background queue and adds
- * the readable ones together, in a single undo step. Silences are found afterwards.
+ * the readable ones together, in a single undo step.
  */
 export async function addIncoming(store: Store, files: Files, engine: Analyzer, batch: readonly Incoming[]): Promise<AddReport> {
   const project = store.get();
@@ -128,14 +138,6 @@ export async function addIncoming(store: Store, files: Files, engine: Analyzer, 
   if (!engine.multithread && !alerted && added.some((a) => isVideo(a.info))) alerts.push({ id: newId(), kind: 'single-thread' });
   if (alerts.length) files.alerts.value = [...files.alerts.value, ...alerts];
 
-  // Behind any work the user asks for: the queue runs background jobs last.
-  for (const { id, file, info } of good) {
-    if (audioTracks(info).length === 0) continue;
-    engine.silences(file, info).then(
-      (s) => (files.silences.value = withEntries(files.silences.value, [[id, s]])),
-      () => {},
-    );
-  }
   return { added: added.length, paired: good.length - added.length, duplicates: sorted.duplicates.length, ids: good.map((g) => g.id) };
 }
 

@@ -8,7 +8,7 @@ Trim, normalize and convert many files with the same settings, and name them as 
 
 1. **Extract audio:** choose the audio track, and re-encode it or copy it without re-encoding. Copying applies no fades or normalizing, and the app says so
 2. **Trim:** use the in and out points set in the editor; optionally remove the silence at the ends, or cut without re-encoding (MP3 and AAC)
-3. **Normalize:** to a loudness (LUFS, with the maximum true peak and loudness range) or to a peak. The file is measured first and then adjusted
+3. **Normalize:** to a loudness (LUFS, with the maximum true peak) or to a peak. The file is measured first and then raised or lowered as a whole, so its dynamics stay as they were. When the true peak limit keeps it from the loudness you asked for, the app says so
 4. **Convert:** format, sample rate, bits (with dither or 32-bit float for WAV), channels, MP3 constant or variable bitrate, quality for OGG, and keeping the metadata
 5. **Name:** a pattern with the original name, the position among the processed files, and the title or artist from the metadata
 

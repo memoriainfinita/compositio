@@ -7,7 +7,7 @@ import { useContext } from 'preact/hooks';
 import type { Engine } from '../engine/index.ts';
 import type { Project } from '../model/project.ts';
 import type { Store } from '../model/store.ts';
-import { wantAllPeaks } from './editor.ts';
+import { wantAllPeaks, wantAllSilences } from './editor.ts';
 import { createFiles, type Files } from './files.ts';
 import { createMontageLibrary, type MontageLibrary } from './montages.ts';
 import { createPresetStore, type PresetStore } from './presets.ts';
@@ -35,7 +35,13 @@ export interface Exports {
   open: Signal<boolean>;
   /** Job ids of the finished results marked for «Descargar marcados». */
   checked: Signal<ReadonlySet<string>>;
+  /** Job ids of the results downloaded at least once. */
+  saved: Signal<ReadonlySet<string>>;
 }
+
+/** Whether leaving the page loses something: the user's jobs under way, or results never downloaded. */
+export const losesResults = (app: Pick<AppState, 'engine' | 'exports'>): boolean =>
+  (app.engine?.queue.jobs() ?? []).some((j) => j.priority === 'user' && (j.status === 'queued' || j.status === 'running' || (j.status === 'done' && !app.exports.saved.peek().has(j.id))));
 
 /** A job has finished: its results come checked, and «Exportaciones» opens on them. */
 export function showExports(app: Pick<AppState, 'exports'>, ids: readonly string[]): void {
@@ -64,7 +70,9 @@ export function createAppState(
   });
   // Waveforms for every file once it is read, added again or paired by a montage.
   if (engine) effect(() => wantAllPeaks(files, engine, project.value));
-  const exports: Exports = { open: signal(false), checked: signal(new Set()) };
+  // And their silences, again when another track is chosen.
+  if (engine) effect(() => wantAllSilences(files, engine, project.value));
+  const exports: Exports = { open: signal(false), checked: signal(new Set()), saved: signal(new Set()) };
   return { store, project, canUndo, canRedo, files, presets, montages, engine, engineLoad: signal(null), update: signal(null), exports };
 }
 

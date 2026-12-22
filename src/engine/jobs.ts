@@ -3,11 +3,11 @@
 
 import type { Silences } from '../model/edits.ts';
 import { keptRange, rangeLength } from '../model/edits.ts';
-import type { MediaInfo, VideoTrack } from '../model/media.ts';
+import { chosenAudio, type MediaInfo, type VideoTrack } from '../model/media.ts';
 import type { OutputSettings } from '../model/settings.ts';
 import { matchGain, measureArgs, measureKeyOf, mixPlan, previewPlan, sourceOf, type MixClip, type MixError, type MixPlan, type Source } from '../model/mix.ts';
 import { outputFps } from '../model/video.ts';
-import { frameArgs, parseMeasurement, plan, type JobPlan, type Measurement, type PlanError, type PlanInput, type Warning } from '../model/operations.ts';
+import { frameArgs, normalizeGain, parseMeasurement, plan, type JobPlan, type Measurement, type PlanError, type PlanInput, type Warning } from '../model/operations.ts';
 import type { MixSettings, Transition } from '../model/timeline.ts';
 import { parseSilences, PROBE_ARGS, silenceFilter, toMediaInfo, type ProbeJson } from './probe.ts';
 import { poolSize } from './hap/pool.ts';
@@ -46,6 +46,29 @@ export async function detectSilences(runner: Runner, file: File, info: MediaInfo
   const r = await runner.run({ inputs: [file], args, outputs: [], duration: info.duration }, options);
   if (r.code !== 0) throw failure(r.log);
   return parseSilences(r.log, info.duration);
+}
+
+/**
+ * The silences a job cuts: the ones already found, or found now when the job runs before the
+ * background analysis got to them. Null when the settings do not cut them.
+ */
+async function neededSilences(runner: Runner, file: File, x: { info: MediaInfo; settings: OutputSettings; silences?: Silences | null }, signal?: AbortSignal): Promise<Silences | null> {
+  if (!x.settings.trim.silence) return null;
+  if (x.silences) return x.silences;
+  const track = chosenAudio(x.info, x.settings.extract.track);
+  return track ? detectSilences(runner, file, x.info, track.index, { signal }) : null;
+}
+
+/** The clips of a mix with the silences they cut; a file used by several clips is read once. */
+async function withSilences<T extends MixInput>(runner: Runner, input: T, signal?: AbortSignal): Promise<T> {
+  const found = new Map<string, Silences | null>();
+  const clips: MixClip[] = [];
+  for (const [i, c] of input.clips.entries()) {
+    const key = `${c.clip.fileId}|${c.settings.trim.silence}|${c.settings.extract.track}`;
+    if (!found.has(key)) found.set(key, await neededSilences(runner, input.files[i]!, c, signal));
+    clips.push({ ...c, silences: found.get(key)! });
+  }
+  return { ...input, clips };
 }
 
 export interface Processed {
@@ -88,10 +111,11 @@ const MEASURE_SHARE = 0.3;
 export async function processFile(
   runner: Runner,
   file: File,
-  input: FileJob,
+  asked: FileJob,
   { signal, onProgress }: RunOptions = {},
 ): Promise<Processed> {
   const out = 'result';
+  const input: FileJob = { ...asked, silences: await neededSilences(runner, file, asked, signal) };
   const p = planOf(file, input, out);
   const inputs = filesOf(file, input);
   const core = coreOf(input);
@@ -113,6 +137,7 @@ export async function processFile(
   }
 
   const warnings = [...p.warnings];
+  if (measurement && normalizeGain(input.settings.normalize, measurement)?.limited) warnings.push('loudness-limited');
   if (p.video?.portable || p.video?.codec === 'hap') {
     const setting = input.videoEngine ?? 'auto';
     const choice = chooseBackend(p.video, await detectCapabilities(p.video, file), setting);
@@ -263,7 +288,8 @@ export async function assessMix(input: MixInput): Promise<Assessment | null> {
   return { backend: choice.backend, ratio, slow: ratio >= SLOW_RATIO };
 }
 
-export async function mixFiles(runner: Runner, input: MixInput, { signal, onProgress }: RunOptions = {}): Promise<Processed> {
+export async function mixFiles(runner: Runner, asked: MixInput, { signal, onProgress }: RunOptions = {}): Promise<Processed> {
+  const input = await withSilences(runner, asked, signal);
   const out = 'mix';
   const p = mixPlan(input.clips, input.mix, input.files.map((f, i) => inputPath(i, f)), outputPath(out));
   if ('error' in p) throw new EngineError('invalid-input', p.error);
@@ -347,9 +373,10 @@ async function mixViaWebCodecs(
 /** About 20 s around one transition, to listen to it before generating the mix. */
 export async function previewTransition(
   runner: Runner,
-  input: MixInput & { transition: Transition },
+  asked: MixInput & { transition: Transition },
   options: RunOptions = {},
 ): Promise<{ blob: Blob; crossAt: number }> {
+  const input = await withSilences(runner, asked, options.signal);
   const out = 'preview.wav';
   const [a, b] = input.clips as [MixClip, MixClip];
   let gains: Map<string, number> | null = null;
