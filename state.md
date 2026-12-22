@@ -13,7 +13,7 @@ Web estática en GitHub Pages, en PC y móvil, para preparar audio y vídeo de e
 
 ## Status
 
-**Retomar por:** los seis arreglos de la auditoría del 2026-12-22 están en `main` en local, sin subir ni publicar (lista en `CHANGELOG.md`, «Unreleased»). Lo que no se ha podido probar está en el TODO (dispositivos reales).
+**Retomar por:** esperar lo que digan los usuarios. Los seis arreglos de la auditoría del 2026-12-22 están publicados en la web desde ese día, sin versión nueva (lista en `CHANGELOG.md`, «Unreleased»). Lo que no se ha podido probar está en el TODO (dispositivos reales).
 
 **Fase:** terminado por ahora (dicho por mykl el 2026-11-21: queda publicada la 0.2.0 y se espera a ver qué dicen los usuarios). Lo aparcado (desentrelazado, HDR a SDR, Hap Alpha) espera a ese uso real.
 
