@@ -235,6 +235,6 @@ test('shows the engine download in megabytes on the start screen', async ({ page
   await open(page);
   await page.waitForFunction(() => document.documentElement.dataset.engine === 'ready', null, { timeout: 30000 });
   const seen = await page.evaluate(() => (window as unknown as { __meters: string[] }).__meters);
-  expect(seen.some((s) => /^Cargando motor de audio\s*\d+ \/ 31 MB$/.test(s.trim()))).toBe(true);
+  expect(seen.some((s) => /^Cargando motor de audio\s*\d+ \/ 10 MB$/.test(s.trim()))).toBe(true);
   await expect(page.locator('.meter')).toHaveCount(0);
 });

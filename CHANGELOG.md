@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [sem
 ### Changed
 
 - Normalizing to a loudness applies one gain to the whole file, held back by the maximum true peak, and says when it does not reach the loudness asked for. Before, a file whose gain did not fit was compressed without a word. The «Loudness range» field is gone, since the range no longer changes
+- The start screen shows the megabytes of the engine that are downloaded (about 10), not those it takes once unpacked
+- A description and a picture for links to compositio
 - Only the first tab saves the work in progress; another one says that its work is not saved by itself
 
 ### Fixed
@@ -15,6 +17,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [sem
 - Two tabs wrote over each other's work in progress
 - Closing or reloading the page with jobs under way or results not downloaded lost them without asking
 - «Remove silence at the ends» did nothing when a file was processed, or a mix generated, before its silences were found
+- A blank page when the browser could not read what it had saved: compositio now starts, says so, and leaves what was saved as it was
+- A preset saved in one tab disappeared when another tab saved its own
 - Silences were always looked for in the first audio track, also when another one was chosen
 
 ## [0.2.0] - 2026-11-12

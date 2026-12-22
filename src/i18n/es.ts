@@ -8,6 +8,7 @@ export interface Plural {
 export const es = {
   'app.skip': 'Saltar al contenido',
   'app.update': 'Nueva versión: recargar',
+  'app.bootFailed': 'compositio no ha podido arrancar. Recarga la página para volver a intentarlo.',
   'app.losesResults': 'Hay trabajos en marcha o resultados sin descargar. Al recargar se pierden.',
   'header.files': 'Archivos',
   'header.undo': 'Deshacer',
@@ -43,6 +44,8 @@ export const es = {
   'alert.notMediaDetail': 'No es audio ni vídeo, o no se puede leer: {names}',
   'alert.otherTab': 'compositio ya está abierto en otra pestaña',
   'alert.otherTabDetail': 'El trabajo de esta pestaña no se guarda solo. Para conservarlo, guarda el montaje.',
+  'alert.storageFailed': 'No se ha podido leer lo que el navegador tenía guardado',
+  'alert.storageFailedDetail': 'compositio empieza vacío y no guarda el trabajo por sí solo en esta sesión. Recargar puede recuperarlo.',
   'alert.singleThread': 'Modo de un solo hilo',
   'alert.singleThreadDetail': 'Este navegador procesa más despacio',
   'tech.mono': 'mono',

@@ -14,6 +14,8 @@ export interface PresetStore {
   /** Adds the presets of an exported file; ids already present get new ones. */
   importText(text: string): { ok: true; added: number } | { ok: false; error: ParseError };
   exportText(ids?: readonly string[]): string;
+  /** Takes the list another tab has just saved, without saving it again. */
+  follow(doc: unknown): void;
 }
 
 /**
@@ -69,6 +71,10 @@ export function createPresetStore(initial: readonly Preset[], persist: (presets:
       const incoming = parsed.value.presets.map((p) => (ids.has(p.id) ? { ...p, id: newId() } : p));
       set([...list.value, ...incoming]);
       return { ok: true, added: incoming.length };
+    },
+    follow(doc) {
+      const parsed = parseDoc(PRESETS, doc);
+      if (parsed.ok) list.value = parsed.value.presets;
     },
     exportText(ids) {
       const chosen = ids ? list.value.filter((p) => ids.includes(p.id)) : list.value;

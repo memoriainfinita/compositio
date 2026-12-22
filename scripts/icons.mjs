@@ -1,7 +1,8 @@
 // Writes the app icons into public/icons/ from the logo «Encuentro» (spec, «Interfaz»): an SVG and
 // PNGs of 192 and 512 px, plain and maskable (logo inside the 80 % safe zone), on the dark ground.
+// Also public/social.png, the picture for link previews.
 // Run by hand when the logo changes: `node scripts/icons.mjs`. Renders with Playwright's Firefox.
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { firefox } from '@playwright/test';
 
 const GROUND = '#121417';
@@ -41,4 +42,14 @@ for (const { name, scale } of ICONS) {
     await page.screenshot({ path: `public/icons/${name}-${size}.png`, clip: { x: 0, y: 0, width: size, height: size } });
   }
 }
+// The picture other sites show when they link here: logo, name and what it is, in the app's font.
+const font = (await readFile('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')).toString('base64');
+await page.setViewportSize({ width: 1200, height: 630 });
+await page.setContent(`<style>
+  @font-face { font-family: Inter; src: url(data:font/woff2;base64,${font}); font-weight: 100 900 }
+  body { margin: 0; height: 630px; background: ${GROUND}; color: ${LINE}; font-family: Inter; display: flex; flex-direction: column; align-items: center; justify-content: center }
+  svg { width: 260px; height: 260px } h1 { font-size: 84px; font-weight: 650; margin: 0 0 20px } p { font-size: 34px; margin: 0; color: #a9b0b8 }
+</style>${svg(0.9)}<h1>compositio</h1><p>Prepare audio and video for live shows, in the browser</p>`);
+await page.evaluate(() => document.fonts.load('40px Inter').then(() => document.fonts.ready));
+await page.screenshot({ path: 'public/social.png' });
 await browser.close();

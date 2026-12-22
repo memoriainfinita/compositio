@@ -7,6 +7,9 @@ import { formatNumber, t } from '../i18n/index.ts';
 import { fileSize } from './format.ts';
 import { CloseIcon, InfoIcon, WarnIcon } from './icons.tsx';
 
+declare const __FFMPEG_WASM_BYTES__: number;
+declare const __FFMPEG_GZIP_BYTES__: number;
+
 function text(alert: Alert): [string, string] {
   switch (alert.kind) {
     case 'too-big':
@@ -15,6 +18,8 @@ function text(alert: Alert): [string, string] {
       return [t('alert.notMedia', { n: alert.names.length }), t('alert.notMediaDetail', { names: alert.names.join(', ') })];
     case 'other-tab':
       return [t('alert.otherTab'), t('alert.otherTabDetail')];
+    case 'storage-failed':
+      return [t('alert.storageFailed'), t('alert.storageFailedDetail')];
     case 'single-thread':
       return [t('alert.singleThread'), t('alert.singleThreadDetail')];
   }
@@ -67,6 +72,8 @@ export function Analyzing() {
 }
 
 const MB = 1024 ** 2;
+/** The load counts decompressed bytes; what travels, and what is shown, is the compressed core. */
+const TRAVELS = __FFMPEG_GZIP_BYTES__ / __FFMPEG_WASM_BYTES__;
 
 /** The core's download on the start screen. Gone once the engine is ready. */
 export function EngineLoading() {
@@ -87,7 +94,7 @@ export function EngineLoading() {
         <span>{label}</span>
         <span class="grow" />
         <span class="muted mono">
-          {formatNumber(Math.floor(load.loaded / MB))} / {formatNumber(Math.round(load.total / MB))} MB
+          {formatNumber(Math.floor((load.loaded * TRAVELS) / MB))} / {formatNumber(Math.round((load.total * TRAVELS) / MB))} MB
         </span>
       </div>
       <progress aria-label={label} max={load.total} value={load.loaded} />

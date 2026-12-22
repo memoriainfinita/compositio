@@ -790,6 +790,11 @@ main:focus {
 
 /* Alerts and progress */
 
+.boot-failed {
+  padding: 24px;
+  text-align: center;
+}
+
 .alerts {
   display: flex;
   flex-direction: column;

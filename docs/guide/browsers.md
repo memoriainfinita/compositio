@@ -6,7 +6,7 @@ ffmpeg.wasm runs ffmpeg 5.1.4 compiled to WebAssembly:
 - 2 GB at most per file (32-bit WebAssembly); larger files are not added
 - 10 to 100 times slower than native ffmpeg
 - What ffmpeg.wasm makes is held in memory until it is downloaded: a long mix in WAV may not fit, and the app warns above 1 GiB. What WebCodecs and HAP make is written to the browser's disk space as it goes (see Video below)
-- The ffmpeg core (about 31 MB) downloads on the first visit and stays cached for offline use
+- The ffmpeg core (about 10 MB to download, 31 MB once unpacked) downloads on the first visit and stays cached for offline use
 
 ## Video
 

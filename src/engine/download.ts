@@ -1,4 +1,4 @@
-// Downloads a file counting its bytes, for the start screen's «Cargando motor 18 / 31 MB». ffmpeg.wasm
+// Downloads a file counting its bytes, for the start screen's «Cargando motor 6 / 10 MB». ffmpeg.wasm
 // fetches the core by itself without telling how far it is; fetching it first lets the service
 // worker cache it, and ffmpeg then reads it from there.
 

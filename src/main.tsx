@@ -11,10 +11,10 @@ import { claimSession } from './app/session.ts';
 import { createAppState, losesResults } from './app/state.ts';
 import { createEngine, sweepOutputs } from './engine/index.ts';
 import { bindDocumentLang, lang, resolveLang, t } from './i18n/index.ts';
-import type { Preset } from './model/formats.ts';
+import { PRESETS, serializeDoc, type Preset } from './model/formats.ts';
 import { emptyProject, newId } from './model/project.ts';
 import { createStore } from './model/store.ts';
-import { createAutosave, openStorage, type Storage } from './model/storage.ts';
+import { createAutosave, openStorage, type Loaded, type Storage } from './model/storage.ts';
 import { startServiceWorker } from './sw/register.ts';
 import { takeIn } from './ui/adding.ts';
 import { App } from './ui/App.tsx';
@@ -23,26 +23,42 @@ import { announce, watchLayout } from './ui/layout.ts';
 
 const root = document.documentElement;
 
+/** A read that fails counts as a document that cannot be read: the app starts without it and never writes over it. */
+const readable = <T,>(read: Promise<Loaded<T>> | undefined, onFail: () => void): Promise<Loaded<T>> =>
+  (read ?? Promise.resolve({ ok: true as const, value: null })).catch((e) => {
+    console.error('storage', e);
+    onFail();
+    return { ok: false as const, error: { code: 'invalid' as const, issues: [{ path: '', message: String(e) }] } };
+  });
+
 async function boot() {
   bindDocumentLang();
   watchLayout();
 
   // Private modes or blocked storage: the app still works, it just does not remember.
   const storage: Storage | null = await openStorage().catch(() => null);
-  const settings = await storage?.loadSettings();
-  if (settings?.ok && settings.value) lang.value = resolveLang(settings.value.language, navigator.languages);
-  const session = (await storage?.loadSession()) ?? { ok: true as const, value: null };
+  let unread = false;
+  const failed = () => (unread = true);
+  const settings = await readable(storage?.loadSettings(), failed);
+  if (settings.ok && settings.value) lang.value = resolveLang(settings.value.language, navigator.languages);
+  const session = await readable(storage?.loadSession(), failed);
 
   const store = createStore(session.ok && session.value ? session.value : emptyProject());
   const opened = store.get();
 
   // Presets this version cannot read are never overwritten either; a first run gets the starters.
-  const loaded = (await storage?.loadPresets()) ?? { ok: true as const, value: null };
-  const save = (list: readonly Preset[]) => void storage?.savePresets(list).catch((e) => console.error('presets', e));
+  const loaded = await readable(storage?.loadPresets(), failed);
+  // The presets are one document: a tab that saves it tells the others, or theirs would replace it later.
+  const tabs = new BroadcastChannel('compositio-presets');
+  const save = (list: readonly Preset[]) => {
+    tabs.postMessage(serializeDoc(PRESETS, { presets: [...list] }));
+    void storage?.savePresets(list).catch((e) => console.error('presets', e));
+  };
   const presets = loaded.ok
     ? createPresetStore(loaded.value ?? starterPresets([t('preset.wav'), t('preset.theatre'), t('preset.mp3'), t('preset.h264'), t('preset.prores'), t('preset.hap')]), save)
     : createPresetStore([], () => {});
   if (loaded.ok && loaded.value === null) save(presets.list.value);
+  if (loaded.ok) tabs.onmessage = (e) => presets.follow(e.data);
 
   const records = (await storage?.listMontages().catch(() => [])) ?? [];
   const montages = createMontageLibrary(records, {
@@ -53,9 +69,10 @@ async function boot() {
   // Video made by WebCodecs lives in OPFS; what an earlier session left there is no one's now.
   void sweepOutputs().catch(() => {});
   // A settings document this version cannot read is left as it is: the control then works for the session only.
-  bindAppSettings(settings?.ok ? settings.value : null, (s) => void storage?.saveSettings(s).catch((e) => console.error('settings', e)));
+  bindAppSettings(settings.ok ? settings.value : null, (s) => settings.ok && void storage?.saveSettings(s).catch((e) => console.error('settings', e)));
   const engine = createEngine(undefined, undefined, () => videoEngine.value);
   const app = createAppState(store, engine, presets, montages);
+  if (unread) app.files.alerts.value = [...app.files.alerts.value, { id: newId(), kind: 'storage-failed' }];
   // A saved session this version cannot read is never overwritten: a newer version may still.
   if (storage && session.ok) {
     void claimSession().then((mine) => {
@@ -120,4 +137,11 @@ async function boot() {
   }
 }
 
-void boot();
+boot().catch((e) => {
+  console.error('boot', e);
+  const p = document.createElement('p');
+  p.className = 'boot-failed';
+  p.setAttribute('role', 'alert');
+  p.textContent = t('app.bootFailed');
+  document.getElementById('app')!.replaceChildren(p);
+});

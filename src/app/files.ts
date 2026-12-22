@@ -17,7 +17,9 @@ export type Alert =
   | { id: string; kind: 'not-media'; names: string[] }
   | { id: string; kind: 'single-thread' }
   /** Another tab has the work in progress: this one does not save it by itself. */
-  | { id: string; kind: 'other-tab' };
+  | { id: string; kind: 'other-tab' }
+  /** What the browser had saved could not be read: this session starts without it and does not touch it. */
+  | { id: string; kind: 'storage-failed' };
 
 /** What the files need from the engine. */
 export interface Analyzer {

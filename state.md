@@ -13,7 +13,7 @@ Web estática en GitHub Pages, en PC y móvil, para preparar audio y vídeo de e
 
 ## Status
 
-**Retomar por:** esperar lo que digan los usuarios. Los seis arreglos de la auditoría del 2026-12-22 están publicados en la web desde ese día, sin versión nueva (lista en `CHANGELOG.md`, «Unreleased»). Lo que no se ha podido probar está en el TODO (dispositivos reales).
+**Retomar por:** esperar lo que digan los usuarios. Los arreglos y las mejoras menores de la auditoría del 2026-12-22 están subidos a `main` (la web se publica sola si la CI pasa), sin versión nueva (lista en `CHANGELOG.md`, «Unreleased»). Lo que no se ha podido probar está en el TODO (dispositivos reales).
 
 **Fase:** terminado por ahora (dicho por mykl el 2026-11-21: queda publicada la 0.2.0 y se espera a ver qué dicen los usuarios). Lo aparcado (desentrelazado, HDR a SDR, Hap Alpha) espera a ese uso real.
 
@@ -33,6 +33,8 @@ Web estática en GitHub Pages, en PC y móvil, para preparar audio y vídeo de e
 - Service worker propio (`src/sw/`, sin vite-plugin-pwa): cabeceras COOP/COEP, app precacheada, núcleos de ffmpeg en caché al primer uso, versión nueva solo al aceptarla; la app precacheada se busca con `ignoreVary`. Sin cubrir por e2e: la recarga tras Ctrl+Mayús+R
 - Silencios detectados (por archivo y pista), información del medio y selección viven en la sesión: ni se guardan ni se deshacen. Un trabajo que los necesita y no los tiene los busca él mismo
 - Normalizar a LUFS: `loudnorm` solo mide; se aplica una ganancia única (`volume`) limitada por el pico verdadero, con aviso `loudness-limited` si no llega (2026-12-22). `normalize.lra` queda en el formato sin uso, para leer documentos guardados
+- Lectura fallida de IndexedDB: la app arranca vacía, avisa y no autoguarda, para no pisar lo guardado; si `boot()` falla entero, un mensaje en lugar de la página en blanco. Los presets se reparten entre pestañas por `BroadcastChannel` (`compositio-presets`)
+- `public/social.png` (vista previa de enlaces) sale de `scripts/icons.mjs` y no entra en la precaché
 - Varias pestañas: cada una retiene un Web Lock (`compositio-tab-<id>`) y sus salidas en OPFS llevan ese id, así que el barrido solo borra las de pestañas cerradas. Autoguarda solo la que tiene `compositio-session`; otra pestaña no toma el relevo hasta recargarse
 - Arranque: lee ajustes y sesión de IndexedDB, autoguardado del proyecto (nunca sobre una sesión que no sabe leer) y carga del motor en segundo plano en producción (`data-engine` en `<html>`)
 - CSP estricta: `<meta>` en la build y cabecera con `frame-ancestors 'none'` desde el service worker (`build/csp.ts`); sin `data:` (`assetsInlineLimit: 0`). Comprobada sin violaciones con el motor cargado
@@ -78,5 +80,4 @@ Web estática en GitHub Pages, en PC y móvil, para preparar audio y vídeo de e
 ## TODO
 
 - [ ] Sin comprobar en un dispositivo real: arrastre del encuadre con el dedo en un móvil, Firefox de Android más allá de H.264 por ffmpeg.wasm, HAP en un reproductor con sonido y en Hap Q, y la velocidad de HAP en el móvil
-- [ ] De la auditoría del 2026-12-22, sin hacer: página en blanco si falla la lectura de IndexedDB al arrancar; la portada anuncia 31 MB de motor y comprimido son unos 10; sin descripción ni imagen para compartir en `index.html`; actualizar dependencias de desarrollo con avisos (vite, cross-spawn, minimatch, semver); los presets de dos pestañas aún se pisan
 - [ ] Aparcado: desentrelazado y mapeo de tonos HDR a SDR (el plan avisa con `hdr-not-mapped`); Hap Alpha (ninguna fuente de WebCodecs trae alfa)

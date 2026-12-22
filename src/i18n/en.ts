@@ -3,6 +3,7 @@ import type { Messages } from './es.ts';
 export const en: Messages = {
   'app.skip': 'Skip to content',
   'app.update': 'New version: reload',
+  'app.bootFailed': 'compositio could not start. Reload the page to try again.',
   'app.losesResults': 'There are jobs under way or results not downloaded. Reloading loses them.',
   'header.files': 'Files',
   'header.undo': 'Undo',
@@ -38,6 +39,8 @@ export const en: Messages = {
   'alert.notMediaDetail': 'Not audio or video, or not readable: {names}',
   'alert.otherTab': 'compositio is already open in another tab',
   'alert.otherTabDetail': 'The work in this tab is not saved by itself. To keep it, save the montage.',
+  'alert.storageFailed': 'What the browser had saved could not be read',
+  'alert.storageFailedDetail': 'compositio starts empty and does not save the work by itself in this session. Reloading may bring it back.',
   'alert.singleThread': 'Single-thread mode',
   'alert.singleThreadDetail': 'This browser processes more slowly',
   'tech.mono': 'mono',

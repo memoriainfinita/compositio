@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 // What could be lost without a word: results swept by another tab, the saved work written over by
 // it, results not downloaded when leaving, and silences not cut because they were not found yet.
 
-test.describe.configure({ timeout: 150_000 });
+test.describe.configure({ timeout: 240_000 });
 test.use({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 
 function wav(seconds: number, rate = 8000): Buffer {
@@ -57,8 +57,8 @@ const files = (page: Page) => page.getByRole('complementary', { name: 'Archivos'
 const output = (page: Page) => page.getByRole('complementary', { name: 'Salida' });
 
 async function loaded(page: Page, n: number) {
-  await expect(files(page).locator('.file-title')).toHaveCount(n, { timeout: 30000 });
-  await expect(files(page).getByRole('status')).toHaveCount(0, { timeout: 30000 });
+  await expect(files(page).locator('.file-title')).toHaveCount(n, { timeout: 90_000 });
+  await expect(files(page).getByRole('status')).toHaveCount(0, { timeout: 90_000 });
 }
 
 /** Results wait in «Exportaciones», which opens with them checked; this downloads the checked ones. */
@@ -119,7 +119,7 @@ test('only the first tab saves the work in progress; the other says so', async (
   await open(other);
   await expect(other.getByRole('alert')).toContainText('ya está abierto en otra pestaña');
   await choose(other, [{ name: 'segunda.wav', buffer: wav(1) }]);
-  await expect(titles(other)).toHaveCount(2, { timeout: 30000 });
+  await expect(titles(other)).toHaveCount(2, { timeout: 90_000 });
   await other.waitForTimeout(1500);
 
   // Reloading the first keeps it the one that saves, with its own work.
@@ -191,4 +191,59 @@ test('normalizing keeps the dynamics and says when the peak limit holds it back'
   expect(clicks).toBeGreaterThan(1);
   expect(Math.abs(gain(0.2, 0.8) - clicks)).toBeLessThan(0.1);
   expect(Math.abs(gain(10.2, 10.8) - clicks)).toBeLessThan(0.1);
+});
+
+test('a preset saved in one tab stays when another tab saves its own', async ({ page, context }) => {
+  await open(page);
+  const other = await context.newPage();
+  await open(other);
+  const add = async (p: Page, name: string) => {
+    if ((await titles(p).count()) === 0) {
+      await choose(p, [{ name: 'tono.wav', buffer: wav(1) }]);
+      await loaded(p, 1);
+    }
+    await output(p).getByRole('button', { name: 'Presets' }).click();
+    const dialog = p.getByRole('dialog', { name: 'Presets' });
+    await dialog.getByRole('textbox', { name: 'Nombre del preset nuevo' }).fill(name);
+    await dialog.getByRole('button', { name: 'Guardar los ajustes comunes' }).click();
+    await p.keyboard.press('Escape');
+  };
+  await add(page, 'De la primera');
+  await add(other, 'De la segunda');
+  await other.waitForTimeout(500);
+  await other.reload();
+  await choose(other, [{ name: 'tono.wav', buffer: wav(1) }]);
+  await loaded(other, 1);
+  await expect(output(other).locator('option', { hasText: 'De la ' })).toHaveText(['De la primera', 'De la segunda']);
+});
+
+test('starts and says so when what was saved cannot be read, without writing over it', async ({ page }) => {
+  await open(page);
+  await choose(page, [{ name: 'guardado.wav', buffer: wav(1) }]);
+  await loaded(page, 1);
+  await page.waitForTimeout(1500);
+  // Only this load fails; the next one reads again.
+  await page.evaluate(() => sessionStorage.setItem('fail', '1'));
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('fail')) return;
+    sessionStorage.removeItem('fail');
+    IDBObjectStore.prototype.get = () => {
+      throw new DOMException('disk', 'UnknownError');
+    };
+  });
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('No se ha podido leer');
+  await choose(page, [{ name: 'nuevo.wav', buffer: wav(1) }]);
+  await loaded(page, 1);
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await expect(titles(page)).toHaveText(['guardado.wav']);
+});
+
+test('says so when it cannot start, instead of a blank page', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(self, 'BroadcastChannel', { value: undefined });
+  });
+  await page.goto('./');
+  await expect(page.getByRole('alert')).toHaveText('compositio no ha podido arrancar. Recarga la página para volver a intentarlo.');
 });

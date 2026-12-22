@@ -25,8 +25,8 @@ export function serviceWorker(): Plugin {
       const outDir = resolve(config.root, config.build.outDir);
       const files = listFiles(outDir)
         .map((path) => relative(outDir, path).replaceAll('\\', '/'))
-        // ffmpeg cores are cached on first use, not on install: two of them weigh ~65 MB.
-        .filter((path) => !path.startsWith('ffmpeg/') && path !== 'sw.js' && !path.endsWith('.map'))
+        // The picture for link previews is for other sites. ffmpeg cores are cached on first use, not on install: two of them weigh ~65 MB.
+        .filter((path) => !path.startsWith('ffmpeg/') && path !== 'sw.js' && path !== 'social.png' && !path.endsWith('.map'))
         .sort();
       const hash = createHash('sha256');
       for (const path of files) hash.update(path).update(readFileSync(join(outDir, path)));
